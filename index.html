@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Агрегатор лендингов | Панель управления</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3a0ca3;
+            --success-color: #4cc9f0;
+            --warning-color: #f72585;
+            --light-bg: #f8f9fa;
+            --dark-bg: #212529;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f7fb;
+            color: #333;
+        }
+        
+        .mono-font {
+            font-family: 'Roboto Mono', monospace;
+        }
+        
+        .sidebar {
+            height: 100vh;
+            background: linear-gradient(180deg, var(--primary-color), var(--secondary-color));
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 250px;
+            padding-top: 20px;
+            box-shadow: 3px 0 10px rgba(0,0,0,0.1);
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .stat-card {
+            border-radius: 12px;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .nav-link.active {
+            background-color: rgba(255,255,255,0.15);
+            border-radius: 8px;
+        }
+        
+        .lead-status-new { background-color: #e3f2fd; color: #1565c0; }
+        .lead-status-processing { background-color: #fff3e0; color: #ef6c00; }
+        .lead-status-sent { background-color: #e8f5e9; color: #2e7d32; }
+        .lead-status-paid { background-color: #f3e5f5; color: #7b1fa2; }
+        .lead-status-error { background-color: #ffebee; color: #c62828; }
+        
+        [x-cloak] {
+            display: none !important;
+        }
+        
+        .cursor-pointer {
+            cursor: pointer;
+        }
+        
+        .hover-shadow:hover {
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: rgba(67, 97, 238, 0.05);
+        }
+        
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+        
+        .timeline-marker {
+            position: absolute;
+            left: -30px;
+            top: 0;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .timeline-content {
+            padding-left: 15px;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 70px;
+            }
+            
+            .sidebar .nav-text {
+                display: none;
+            }
+            
+            .main-content {
+                margin-left: 70px;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .main-content {
+                padding: 15px 10px;
+            }
+            
+            .card-header h5 {
+                font-size: 1rem;
+            }
+            
+            .btn-group-sm > .btn {
+                padding: 0.25rem 0.5rem;
+                font-size: 0.75rem;
+            }
+        }
+        
+        @media (prefers-color-scheme: dark) {
+            body {
+                background-color: #121212;
+                color: #e0e0e0;
+            }
+            
+            .card {
+                background-color: #1e1e1e;
+                border-color: #333;
+            }
+            
+            .card-header {
+                background-color: #252525;
+                border-bottom-color: #333;
+            }
+        }
+    </style>
+</head>
+<body x-data="app" x-init="init()">
+    <!-- Боковая панель навигации -->
+    <div class="sidebar text-white">
+        <div class="text-center mb-4">
+            <h3 class="d-none d-md-block">
+                <i class="fas fa-layer-group me-2"></i>
+                <span class="nav-text">Агрегатор</span>
+            </h3>
+            <h3 class="d-block d-md-none">
+                <i class="fas fa-layer-group"></i>
+            </h3>
+        </div>
+        
+        <nav class="nav flex-column px-3">
+            <a class="nav-link text-white py-3" 
+               :class="{ 'active': currentPage === 'dashboard' }"
+               @click.prevent="currentPage = 'dashboard'"
+               href="#">
+                <i class="fas fa-tachometer-alt me-2"></i>
+                <span class="nav-text">Дашборд</span>
+            </a>
+            
+            <a class="nav-link text-white py-3"
+               :class="{ 'active': currentPage === 'leads' }"
+               @click.prevent="currentPage = 'leads'"
+               href="#">
+                <i class="fas fa-users me-2"></i>
+                <span class="nav-text">Лиды</span>
+                <span class="badge bg-warning float-end mt-1" x-text="stats.leadsToday"></span>
+            </a>
+            
+            <a class="nav-link text-white py-3"
+               :class="{ 'active': currentPage === 'campaigns' }"
+               @click.prevent="currentPage = 'campaigns'"
+               href="#">
+                <i class="fas fa-bullhorn me-2"></i>
+                <span class="nav-text">Кампании</span>
+            </a>
+            
+            <a class="nav-link text-white py-3"
+               :class="{ 'active': currentPage === 'integrations' }"
+               @click.prevent="currentPage = 'integrations'"
+               href="#">
+                <i class="fas fa-plug me-2"></i>
+                <span class="nav-text">Интеграции</span>
+            </a>
+            
+            <a class="nav-link text-white py-3"
+               :class="{ 'active': currentPage === 'statistics' }"
+               @click.prevent="currentPage = 'statistics'"
+               href="#">
+                <i class="fas fa-chart-bar me-2"></i>
+                <span class="nav-text">Статистика</span>
+            </a>
+            
+            <div class="mt-4 pt-3 border-top border-white border-opacity-25">
+                <a class="nav-link text-white py-3"
+                   :class="{ 'active': currentPage === 'settings' }"
+                   @click.prevent="currentPage = 'settings'"
+                   href="#">
+                    <i class="fas fa-cog me-2"></i>
+                    <span class="nav-text">Настройки</span>
+                </a>
+                
+                <a class="nav-link text-white py-3"
+                   :class="{ 'active': currentPage === 'api' }"
+                   @click.prevent="currentPage = 'api'"
+                   href="#">
+                    <i class="fas fa-code me-2"></i>
+                    <span class="nav-text">API Документация</span>
+                </a>
+            </div>
+        </nav>
+        
+        <!-- Информация о пользователе -->
+        <div class="position-absolute bottom-0 start-0 end-0 p-3 border-top border-white border-opacity-25">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center" 
+                     style="width: 40px; height: 40px;">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="ms-2 d-none d-md-block">
+                    <div class="small">Администратор</div>
+                    <div class="text-white text-opacity-75" style="font-size: 0.8rem;">admin@aggregator.local</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Основной контент -->
+    <div class="main-content">
+        <!-- Верхняя панель -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="h3 mb-0" x-text="getPageTitle()"></h2>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item" x-text="getBreadcrumb()[0]"></li>
+                        <li class="breadcrumb-item active" x-text="getBreadcrumb()[1]" aria-current="page"></li>
+                    </ol>
+                </nav>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary" @click="refreshData">
+                    <i class="fas fa-sync-alt"></i>
+                    <span class="d-none d-md-inline">Обновить</span>
+                </button>
+                
+                <div class="dropdown">
+                    <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-plus me-1"></i>
+                        <span class="d-none d-md-inline">Создать</span>
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" @click.prevent="showCreateLeadModal">Новый лид</a></li>
+                        <li><a class="dropdown-item" href="#" @click.prevent="showCreateCampaignModal">Новая кампания</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Дашборд -->
+        <div x-show="currentPage === 'dashboard'" x-cloak>
+            <div class="row">
+                <!-- Быстрая статистика -->
+                <div class="col-lg-8">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card stat-card">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <h6 class="text-muted">Лиды сегодня</h6>
+                                            <h2 class="mb-0" x-text="stats.leadsToday"></h2>
+                                            <small class="text-success">
+                                                <i class="fas fa-arrow-up me-1"></i>+18% вчера
+                                            </small>
+                                        </div>
+                                        <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                                            <i class="fas fa-user-plus fa-2x text-primary"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="card stat-card">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <h6 class="text-muted">Задачи в очереди</h6>
+                                            <h2 class="mb-0" x-text="stats.pendingTasks"></h2>
+                                            <small class="text-warning">
+                                                <i class="fas fa-clock me-1"></i>Требуют внимания
+                                            </small>
+                                        </div>
+                                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                                            <i class="fas fa-tasks fa-2x text-warning"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Последние лиды -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">Последние лиды</h5>
+                            <a href="#" @click.prevent="currentPage = 'leads'" class="btn btn-sm btn-outline-primary">
+                                Все лиды
+                            </a>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Имя</th>
+                                            <th>Кампания</th>
+                                            <th>Статус</th>
+                                            <th>Время</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="lead in leads.slice(0, 5)" :key="lead.id">
+                                            <tr>
+                                                <td class="mono-font" x-text="lead.id"></td>
+                                                <td x-text="lead.name"></td>
+                                                <td x-text="lead.campaign"></td>
+                                                <td>
+                                                    <span class="badge" :class="getStatusClass(lead.status)"
+                                                          x-text="getStatusName(lead.status)"></span>
+                                                </td>
+                                                <td x-text="lead.created_at.split(' ')[1]"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Активность системы -->
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Активность системы</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-success"></div>
+                                    <div class="timeline-content">
+                                        <div class="d-flex justify-content-between">
+                                            <h6>Новый лид получен</h6>
+                                            <small class="text-muted">5 мин назад</small>
+                                        </div>
+                                        <p class="mb-0">Иванов Иван, кампания "Лето 2024"</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-primary"></div>
+                                    <div class="timeline-content">
+                                        <div class="d-flex justify-content-between">
+                                            <h6>Отправлено в AmoCRM</h6>
+                                            <small class="text-muted">15 мин назад</small>
+                                        </div>
+                                        <p class="mb-0">Лид #245 успешно синхронизирован</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-warning"></div>
+                                    <div class="timeline-content">
+                                        <div class="d-flex justify-content-between">
+                                            <h6>Ошибка интеграции</h6>
+                                            <small class="text-muted">1 час назад</small>
+                                        </div>
+                                        <p class="mb-0">Проблема с подключением к Bitrix24</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Боковая панель -->
+                <div class="col-lg-4">
+                    <!-- Быстрые действия -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Быстрые действия</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-outline-primary" @click="showCreateLeadModal">
+                                    <i class="fas fa-user-plus me-2"></i>Добавить лид
+                                </button>
+                                <button class="btn btn-outline-success" @click="exportReport">
+                                    <i class="fas fa-file-export me-2"></i>Экспорт отчета
+                                </button>
+                                <button class="btn btn-outline-warning" @click="checkSystemHealth">
+                                    <i class="fas fa-heartbeat me-2"></i>Проверить систему
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Состояние системы -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Состояние системы</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>Использование CPU</span>
+                                    <span class="text-success">24%</span>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar" style="width: 24%;"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>Использование памяти</span>
+                                    <span class="text-warning">68%</span>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-warning" style="width: 68%;"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>Свободное место</span>
+                                    <span class="text-success">1.2 GB</span>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-success" style="width: 45%;"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="alert alert-success small mb-0">
+                                <i class="fas fa-check-circle me-2"></i>
+                                Все системы работают нормально
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Предстоящие события -->
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Предстоящие события</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                <div class="list-group-item border-0">
+                                    <div class="d-flex">
+                                        <div class="me-3 text-primary">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </div>
+                                        <div>
+                                            <div>Ежедневный бекап</div>
+                                            <small class="text-muted">Каждый день в 02:00</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="list-group-item border-0">
+                                    <div class="d-flex">
+                                        <div class="me-3 text-warning">
+                                            <i class="fas fa-chart-bar"></i>
+                                        </div>
+                                        <div>
+                                            <div>Отчет для руководства</div>
+                                            <small class="text-muted">Понедельник, 10:00</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="list-group-item border-0">
+                                    <div class="d-flex">
+                                        <div class="me-3 text-danger">
+                                            <i class="fas fa-key"></i>
+                                        </div>
+                                        <div>
+                                            <div>Смена токенов API</div>
+                                            <small class="text-muted">Через 3 дня</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Лиды -->
+        <div x-show="currentPage === 'leads'" x-cloak>
+            <div class="card">
+                <div class="card-header bg-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Список лидов</h5>
+                        <button class="btn btn-primary btn-sm" @click="showCreateLeadModal">
+                            <i class="fas fa-plus me-1"></i> Добавить лид
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Фильтры -->
+                    <div class="row mb-4">
+                        <div class="col-md-3 mb-2">
+                            <input type="text" class="form-control" placeholder="Поиск..." x-model="leadFilters.search">
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <select class="form-select" x-model="leadFilters.status">
+                                <option value="">Все статусы</option>
+                                <template x-for="status in leadStatuses" :key="status.id">
+                                    <option :value="status.id" x-text="status.name"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <select class="form-select" x-model="leadFilters.campaign">
+                                <option value="">Все кампании</option>
+                                <option value="1">Лето 2024</option>
+                                <option value="2">Осенняя распродажа</option>
+                                <option value="3">Весенний запуск</option>
+                                <option value="4">Новогодняя акция</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <input type="date" class="form-control" x-model="leadFilters.dateFrom" placeholder="С даты">
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <input type="date" class="form-control" x-model="leadFilters.dateTo" placeholder="По дату">
+                        </div>
+                        <div class="col-md-1 mb-2">
+                            <button class="btn btn-outline-secondary w-100" @click="leadFilters = {
+                                status: '', campaign: '', dateFrom: '', dateTo: '', search: ''
+                            }">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Таблица лидов -->
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Имя</th>
+                                    <th>Контакты</th>
+                                    <th>Кампания</th>
+                                    <th>Статус</th>
+                                    <th>Дата создания</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="lead in filteredLeads" :key="lead.id">
+                                    <tr>
+                                        <td class="mono-font" x-text="lead.id"></td>
+                                        <td x-text="lead.name"></td>
+                                        <td>
+                                            <div x-text="lead.phone"></div>
+                                            <small class="text-muted" x-text="lead.email"></small>
+                                        </td>
+                                        <td x-text="lead.campaign"></td>
+                                        <td>
+                                            <span class="badge" :class="getStatusClass(lead.status)" 
+                                                  x-text="getStatusName(lead.status)"></span>
+                                            <div x-show="lead.error_message" class="small text-danger mt-1" 
+                                                 x-text="lead.error_message"></div>
+                                        </td>
+                                        <td x-text="lead.created_at"></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" 
+                                                        @click="sendToCRM(lead.id)"
+                                                        x-show="lead.status === 'new' || lead.status === 'error'">
+                                                    <i class="fas fa-paper-plane"></i>
+                                                </button>
+                                                <button class="btn btn-outline-info" 
+                                                        @click="viewLeadDetails(lead.id)">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button class="btn btn-outline-danger" 
+                                                        @click="deleteLead(lead.id)">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                        
+                        <div x-show="filteredLeads.length === 0" class="text-center py-5">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">Лиды не найдены</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Пагинация -->
+                    <div class="d-flex justify-content-between align-items-center mt-3">
+                        <div class="text-muted">
+                            Показано <span x-text="filteredLeads.length"></span> из <span x-text="leads.length"></span> лидов
+                        </div>
+                        <nav>
+                            <ul class="pagination pagination-sm mb-0">
+                                <li class="page-item disabled"><a class="page-link" href="#">←</a></li>
+                                <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                                <li class="page-item"><a class="page-link" href="#">2</a></li>
+                                <li class="page-item"><a class="page-link" href="#">3</a></li>
+                                <li class="page-item"><a class="page-link" href="#">→</a></li>
+                            </ul>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Кампании -->
+        <div x-show="currentPage === 'campaigns'" x-cloak>
+            <div class="card">
+                <div class="card-header bg-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Рекламные кампании</h5>
+                        <button class="btn btn-primary btn-sm" @click="showCreateCampaignModal">
+                            <i class="fas fa-plus me-1"></i> Новая кампания
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Управляйте рекламными кампаниями и отслеживайте их эффективность
+                    </div>
+                    
+                    <!-- Таблица кампаний будет здесь -->
+                    <div class="text-center py-5">
+                        <i class="fas fa-bullhorn fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Раздел кампаний будет реализован в следующей версии</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Интеграции -->
+        <div x-show="currentPage === 'integrations'" x-cloak>
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- CRM Интеграции -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-cubes me-2"></i>CRM Интеграции
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <!-- AmoCRM -->
+                                <div class="col-md-6 mb-4">
+                                    <div class="card stat-card h-100">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                                <div>
+                                                    <h6 class="mb-1">AmoCRM</h6>
+                                                    <div class="badge bg-success">Активна</div>
+                                                </div>
+                                                <i class="fas fa-plug fa-2x text-primary"></i>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <small class="text-muted">Последняя синхронизация:</small>
+                                                <div>15.05.2024 14:30</div>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <small class="text-muted">Статистика за сегодня:</small>
+                                                <div class="d-flex justify-content-between">
+                                                    <span>Отправлено:</span>
+                                                    <span class="fw-bold">24 лида</span>
+                                                </div>
+                                            </div>
+                                            
+                                            <button class="btn btn-outline-primary w-100" 
+                                                    @click="showIntegrationSettings('amocrm')">
+                                                Настройки
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Bitrix24 -->
+                                <div class="col-md-6 mb-4">
+                                    <div class="card stat-card h-100">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                                <div>
+                                                    <h6 class="mb-1">Bitrix24</h6>
+                                                    <div class="badge bg-warning">Требуется настройка</div>
+                                                </div>
+                                                <i class="fas fa-plug fa-2x text-warning"></i>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <small class="text-muted">Последняя синхронизация:</small>
+                                                <div>Не настроено</div>
+                                            </div>
+                                            
+                                            <button class="btn btn-outline-warning w-100" 
+                                                    @click="showIntegrationSettings('bitrix')">
+                                                Настроить
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <h6>Добавить новую CRM</h6>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select" style="max-width: 200px;">
+                                        <option value="">Выберите CRM...</option>
+                                        <option value="retailcrm">RetailCRM</option>
+                                        <option value="megacrm">Мегаплан</option>
+                                        <option value="crm1c">1С:CRM</option>
+                                    </select>
+                                    <button class="btn btn-primary">Добавить</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Яндекс.Директ -->
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-ad me-2"></i>Яндекс.Директ
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row align-items-center mb-4">
+                                <div class="col-md-8">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <div class="me-3">
+                                            <i class="fas fa-check-circle fa-2x text-success"></i>
+                                        </div>
+                                        <div>
+                                            <h6 class="mb-0">Интеграция активна</h6>
+                                            <p class="text-muted mb-0">Данные о конверсиях отправляются автоматически</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <button class="btn btn-outline-primary w-100" 
+                                            @click="showIntegrationSettings('yandex')">
+                                        Управление
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card bg-light">
+                                        <div class="card-body">
+                                            <h6 class="mb-3">Статистика отправки</h6>
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span>Конверсий отправлено:</span>
+                                                <span class="fw-bold">156</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span>За сегодня:</span>
+                                                <span class="fw-bold">8</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between">
+                                                <span>Успешных:</span>
+                                                <span class="fw-bold text-success">92%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6">
+                                    <div class="card bg-light">
+                                        <div class="card-body">
+                                            <h6 class="mb-3">Настройки API</h6>
+                                            <div class="mb-2">
+                                                <small class="text-muted">Токен API:</small>
+                                                <div class="mono-font small">••••••••••••••••</div>
+                                            </div>
+                                            <div class="mb-2">
+                                                <small class="text-muted">Лимит запросов:</small>
+                                                <div>10,000/день</div>
+                                            </div>
+                                            <div>
+                                                <small class="text-muted">Использовано:</small>
+                                                <div class="progress" style="height: 8px;">
+                                                    <div class="progress-bar" style="width: 15%;"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Боковая панель с логами -->
+                <div class="col-lg-4">
+                    <div class="card">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-history me-2"></i>Логи интеграций
+                            </h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                <template x-for="(log, index) in integrationLogs" :key="index">
+                                    <div class="list-group-item border-0 py-3">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <div class="d-flex align-items-center">
+                                                <i class="fas fa-share-alt me-2" 
+                                                   :class="log.type === 'success' ? 'text-success' : 'text-danger'"></i>
+                                                <span x-text="log.service"></span>
+                                            </div>
+                                            <small class="text-muted" x-text="log.time"></small>
+                                        </div>
+                                        <div class="small text-muted" x-text="log.message"></div>
+                                    </div>
+                                </template>
+                            </div>
+                            
+                            <div class="text-center py-3 border-top">
+                                <button class="btn btn-sm btn-link" @click="loadMoreLogs">
+                                    Показать еще
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Быстрые действия -->
+                    <div class="card mt-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Быстрые действия</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-outline-secondary" @click="testAllIntegrations">
+                                    <i class="fas fa-play-circle me-2"></i>Тестировать все интеграции
+                                </button>
+                                <button class="btn btn-outline-secondary" @click="syncWithCRM">
+                                    <i class="fas fa-sync-alt me-2"></i>Принудительная синхронизация
+                                </button>
+                                <button class="btn btn-outline-secondary" @click="exportLogs">
+                                    <i class="fas fa-download me-2"></i>Экспорт логов
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Статистика -->
+        <div x-show="currentPage === 'statistics'" x-cloak>
+            <div class="row mb-4">
+                <!-- Статистические карточки -->
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="text-white-50">Всего лидов</h6>
+                                    <h2 class="mb-0" x-text="stats.totalLeads"></h2>
+                                </div>
+                                <i class="fas fa-users fa-2x opacity-50"></i>
+                            </div>
+                            <div class="mt-3">
+                                <span class="badge bg-white text-primary">
+                                    <i class="fas fa-arrow-up me-1"></i>+12.5%
+                                </span>
+                                <span class="ms-2">за неделю</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="text-white-50">Конверсия</h6>
+                                    <h2 class="mb-0" x-text="stats.conversionRate"></h2>
+                                </div>
+                                <i class="fas fa-chart-line fa-2x opacity-50"></i>
+                            </div>
+                            <div class="mt-3">
+                                <span class="badge bg-white text-success">
+                                    <i class="fas fa-arrow-up me-1"></i>+2.1%
+                                </span>
+                                <span class="ms-2">за месяц</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card bg-warning text-dark">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6>Активные кампании</h6>
+                                    <h2 class="mb-0" x-text="stats.activeCampaigns"></h2>
+                                </div>
+                                <i class="fas fa-bullhorn fa-2x opacity-50"></i>
+                            </div>
+                            <div class="mt-3">
+                                <span class="badge bg-dark text-white">4 новые</span>
+                                <span class="ms-2">в этом месяце</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="text-white-50">Выручка</h6>
+                                    <h2 class="mb-0" x-text="stats.totalRevenue"></h2>
+                                </div>
+                                <i class="fas fa-ruble-sign fa-2x opacity-50"></i>
+                            </div>
+                            <div class="mt-3">
+                                <span class="badge bg-white text-info">
+                                    <i class="fas fa-arrow-up me-1"></i>+18.3%
+                                </span>
+                                <span class="ms-2">за квартал</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Графики -->
+            <div class="row">
+                <div class="col-lg-8 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Динамика лидов по дням</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Имитация графика -->
+                            <div style="height: 300px; background: linear-gradient(180deg, #f8f9fa 0%, #ffffff 100%);">
+                                <div class="d-flex align-items-end h-100 p-4">
+                                    <template x-for="day in leadChartData" :key="day.day">
+                                        <div class="d-flex flex-column align-items-center mx-2" style="flex: 1;">
+                                            <div class="bg-primary rounded" 
+                                                 :style="`height: ${day.leads * 4}px; width: 30px;`"></div>
+                                            <div class="mt-2 small" x-text="day.day"></div>
+                                            <div class="fw-bold" x-text="day.leads"></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Распределение по статусам</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Имитация круговой диаграммы -->
+                            <div class="d-flex justify-content-center align-items-center" style="height: 250px;">
+                                <div class="position-relative" style="width: 200px; height: 200px;">
+                                    <div class="position-absolute rounded-circle" 
+                                         style="width: 200px; height: 200px; 
+                                                background: conic-gradient(
+                                                    #4361ee 0% 40%,
+                                                    #4cc9f0 40% 65%,
+                                                    #f72585 65% 85%,
+                                                    #3a0ca3 85% 100%
+                                                );"></div>
+                                    <div class="position-absolute top-50 start-50 translate-middle rounded-circle bg-white d-flex flex-column align-items-center justify-content-center"
+                                         style="width: 100px; height: 100px;">
+                                        <div class="fw-bold" x-text="leads.length"></div>
+                                        <div class="small text-muted">всего</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="rounded-circle me-2" style="width: 12px; height: 12px; background-color: #4361ee;"></div>
+                                    <div class="flex-grow-1">Новые (40%)</div>
+                                    <div class="fw-bold">498</div>
+                                </div>
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="rounded-circle me-2" style="width: 12px; height: 12px; background-color: #4cc9f0;"></div>
+                                    <div class="flex-grow-1">В обработке (25%)</div>
+                                    <div class="fw-bold">312</div>
+                                </div>
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="rounded-circle me-2" style="width: 12px; height: 12px; background-color: #f72585;"></div>
+                                    <div class="flex-grow-1">Оплачены (20%)</div>
+                                    <div class="fw-bold">249</div>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="rounded-circle me-2" style="width: 12px; height: 12px; background-color: #3a0ca3;"></div>
+                                    <div class="flex-grow-1">Ошибки (15%)</div>
+                                    <div class="fw-bold">187</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Таблица эффективности кампаний -->
+            <div class="card">
+                <div class="card-header bg-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Эффективность кампаний</h5>
+                        <div class="dropdown">
+                            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                За последние 30 дней
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="#">За последние 7 дней</a></li>
+                                <li><a class="dropdown-item" href="#">За последние 30 дней</a></li>
+                                <li><a class="dropdown-item" href="#">За последние 90 дней</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Кампания</th>
+                                    <th>Лиды</th>
+                                    <th>Конверсия</th>
+                                    <th>Стоимость лида</th>
+                                    <th>Выручка</th>
+                                    <th>ROI</th>
+                                    <th>Статус</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Лето 2024</td>
+                                    <td>342</td>
+                                    <td>15.2%</td>
+                                    <td>450 ₽</td>
+                                    <td>124,500 ₽</td>
+                                    <td class="text-success">+28.3%</td>
+                                    <td><span class="badge bg-success">Активна</span></td>
+                                </tr>
+                                <tr>
+                                    <td>Осенняя распродажа</td>
+                                    <td>215</td>
+                                    <td>12.8%</td>
+                                    <td>380 ₽</td>
+                                    <td>78,200 ₽</td>
+                                    <td class="text-success">+18.7%</td>
+                                    <td><span class="badge bg-warning">Завершается</span></td>
+                                </tr>
+                                <tr>
+                                    <td>Весенний запуск</td>
+                                    <td>189</td>
+                                    <td>10.5%</td>
+                                    <td>520 ₽</td>
+                                    <td>42,300 ₽</td>
+                                    <td class="text-danger">-5.2%</td>
+                                    <td><span class="badge bg-secondary">Завершена</span></td>
+                                </tr>
+                                <tr>
+                                    <td>Новогодняя акция</td>
+                                    <td>421</td>
+                                    <td>18.3%</td>
+                                    <td>310 ₽</td>
+                                    <td>156,800 ₽</td>
+                                    <td class="text-success">+42.1%</td>
+                                    <td><span class="badge bg-secondary">Завершена</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Экспорт отчетов -->
+            <div class="card mt-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Экспорт отчетов</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <div class="card border">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-file-excel fa-3x text-success mb-3"></i>
+                                    <h6>Excel отчет</h6>
+                                    <p class="small text-muted">Полная статистика в формате XLSX</p>
+                                    <button class="btn btn-outline-success w-100">Скачать</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="card border">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                                    <h6>PDF отчет</h6>
+                                    <p class="small text-muted">Ежедневный отчет для руководства</p>
+                                    <button class="btn btn-outline-danger w-100">Скачать</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="card border">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-chart-bar fa-3x text-primary mb-3"></i>
+                                    <h6>Дашборд</h6>
+                                    <p class="small text-muted">Интерактивный дашборд в Power BI</p>
+                                    <button class="btn btn-outline-primary w-100">Экспорт</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: Настройки -->
+        <div x-show="currentPage === 'settings'" x-cloak>
+            <div class="row">
+                <div class="col-lg-3 mb-4">
+                    <!-- Навигация настроек -->
+                    <div class="card">
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                <a class="list-group-item list-group-item-action active" 
+                                   @click.prevent="settingsTab = 'general'">
+                                    <i class="fas fa-cog me-2"></i>Основные настройки
+                                </a>
+                                <a class="list-group-item list-group-item-action" 
+                                   @click.prevent="settingsTab = 'api'">
+                                    <i class="fas fa-code me-2"></i>API Ключи
+                                </a>
+                                <a class="list-group-item list-group-item-action" 
+                                   @click.prevent="settingsTab = 'notifications'">
+                                    <i class="fas fa-bell me-2"></i>Уведомления
+                                </a>
+                                <a class="list-group-item list-group-item-action" 
+                                   @click.prevent="settingsTab = 'backup'">
+                                    <i class="fas fa-database me-2"></i>Резервное копирование
+                                </a>
+                                <a class="list-group-item list-group-item-action" 
+                                   @click.prevent="settingsTab = 'users'">
+                                    <i class="fas fa-users me-2"></i>Пользователи
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-9">
+                    <!-- Основные настройки -->
+                    <div x-show="settingsTab === 'general'" x-cloak>
+                        <div class="card">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">Основные настройки системы</h5>
+                            </div>
+                            <div class="card-body">
+                                <form @submit.prevent="saveSettings">
+                                    <div class="mb-3">
+                                        <label class="form-label">Название системы</label>
+                                        <input type="text" class="form-control" value="Агрегатор лендингов">
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">Часовой пояс</label>
+                                        <select class="form-select">
+                                            <option selected>Europe/Moscow (МСК)</option>
+                                            <option>Europe/London</option>
+                                            <option>America/New_York</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">Формат даты</label>
+                                        <select class="form-select">
+                                            <option selected>DD.MM.YYYY (русский)</option>
+                                            <option>MM/DD/YYYY (американский)</option>
+                                            <option>YYYY-MM-DD (ISO)</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">Язык интерфейса</label>
+                                        <select class="form-select">
+                                            <option selected>Русский</option>
+                                            <option>English</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="autoRefresh" checked>
+                                            <label class="form-check-label" for="autoRefresh">
+                                                Автоматическое обновление данных
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- API Настройки -->
+                    <div x-show="settingsTab === 'api'" x-cloak>
+                        <div class="card">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">API Ключи и доступ</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    Используйте эти ключи для интеграции с внешними системами
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <label class="form-label">Основной API ключ</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control mono-font" 
+                                               value="sk_live_51Hq9jK..." readonly>
+                                        <button class="btn btn-outline-secondary" type="button" 
+                                                onclick="this.previousElementSibling.type='text'">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-primary" type="button">
+                                            <i class="fas fa-redo"></i> Обновить
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">Используется для приема данных с лендингов</small>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <label class="form-label">Секретный ключ вебхуков</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control mono-font" 
+                                               value="whsec_7c8f9a..." readonly>
+                                        <button class="btn btn-outline-secondary" type="button"
+                                                onclick="this.previousElementSibling.type='text'">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">Для проверки подписи входящих вебхуков</small>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <h6>Доступные эндпоинты</h6>
+                                    <div class="list-group">
+                                        <div class="list-group-item">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <code>POST /api/v1/leads</code>
+                                                <span class="badge bg-success">Активен</span>
+                                            </div>
+                                        </div>
+                                        <div class="list-group-item">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <code>GET /api/v1/leads/{id}</code>
+                                                <span class="badge bg-success">Активен</span>
+                                            </div>
+                                        </div>
+                                        <div class="list-group-item">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <code>POST /api/v1/webhooks/{crm_id}</code>
+                                                <span class="badge bg-success">Активен</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Уведомления -->
+                    <div x-show="settingsTab === 'notifications'" x-cloak>
+                        <div class="card">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">Настройки уведомлений</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    Настройте получение уведомлений о важных событиях
+                                </div>
+                                
+                                <form>
+                                    <div class="mb-3">
+                                        <label class="form-label">Email для уведомлений</label>
+                                        <input type="email" class="form-control" value="admin@company.com">
+                                    </div>
+                                    
+                                    <h6 class="mt-4 mb-3">Типы уведомлений</h6>
+                                    
+                                    <div class="mb-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="notifNewLeads" checked>
+                                            <label class="form-check-label" for="notifNewLeads">
+                                                Новые лиды
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="notifPayments" checked>
+                                            <label class="form-check-label" for="notifPayments">
+                                                Поступившие платежи
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="notifErrors">
+                                            <label class="form-check-label" for="notifErrors">
+                                                Ошибки интеграций
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="notifSystem">
+                                            <label class="form-check-label" for="notifSystem">
+                                                Системные уведомления
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary mt-3">Сохранить настройки</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Страница: API Документация -->
+        <div x-show="currentPage === 'api'" x-cloak>
+            <div class="card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">API Документация</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-4">
+                        <h5>Базовый URL</h5>
+                        <code class="bg-light p-2 rounded d-block">https://api.aggregator.local/v1</code>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h5>Создание лида</h5>
+                        <pre class="bg-light p-3 rounded"><code>POST /leads
+Content-Type: application/json
+Authorization: Bearer sk_live_51Hq9jK...
+
+{
+    "name": "Иван Иванов",
+    "phone": "+79991234567",
+    "email": "ivan@example.com",
+    "campaign_id": "summer2024",
+    "source": "landing_page",
+    "additional_data": {
+        "utm_source": "yandex",
+        "utm_medium": "cpc"
+    }
+}</code></pre>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h5>Вебхуки от CRM</h5>
+                        <pre class="bg-light p-3 rounded"><code>POST /webhooks/{crm_id}
+Content-Type: application/json
+X-Signature: sha256=...
+
+{
+    "lead_id": "12345",
+    "status": "paid",
+    "payment_amount": 15000,
+    "payment_date": "2024-05-15T10:30:00Z"
+}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Уведомления -->
+        <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1050">
+            <template x-for="(notification, index) in notifications" :key="index">
+                <div class="toast show mb-2" :class="`bg-${notification.type}`" role="alert">
+                    <div class="toast-header">
+                        <strong class="me-auto" x-text="notification.title"></strong>
+                        <small x-text="notification.time"></small>
+                        <button type="button" class="btn-close" @click="removeNotification(index)"></button>
+                    </div>
+                    <div class="toast-body text-white" x-text="notification.message"></div>
+                </div>
+            </template>
+        </div>
+    </div>
+    
+    <!-- Модальное окно создания лида -->
+    <div class="modal fade" id="createLeadModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Создание нового лида</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form @submit.prevent="createLead">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Имя *</label>
+                                <input type="text" class="form-control" x-model="newLead.name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Телефон *</label>
+                                <input type="tel" class="form-control" x-model="newLead.phone" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" x-model="newLead.email">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Кампания</label>
+                                <select class="form-select" x-model="newLead.campaign_id">
+                                    <option value="1">Лето 2024</option>
+                                    <option value="2">Осенняя распродажа</option>
+                                    <option value="3">Весенний запуск</option>
+                                    <option value="4">Новогодняя акция</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Источник</label>
+                            <select class="form-select" x-model="newLead.source">
+                                <option value="landing_page">Лендинг</option>
+                                <option value="website">Сайт</option>
+                                <option value="phone_call">Телефонный звонок</option>
+                                <option value="social_media">Социальные сети</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Дополнительная информация</label>
+                            <textarea class="form-control" rows="3" 
+                                      x-model="newLead.additional_data.notes"
+                                      placeholder="Комментарии, дополнительные данные..."></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="button" class="btn btn-primary" @click="createLead">Создать лид</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('app', () => ({
+                // Текущая страница
+                currentPage: 'dashboard',
+                
+                // Активная вкладка настроек
+                settingsTab: 'general',
+                
+                // Статистика
+                stats: {
+                    totalLeads: 1247,
+                    leadsToday: 42,
+                    conversionRate: '12.5%',
+                    totalRevenue: '245,800 ₽',
+                    activeCampaigns: 8,
+                    pendingTasks: 3
+                },
+                
+                // Данные лидов
+                leads: [],
+                leadStatuses: [
+                    { id: 'new', name: 'Новый', color: 'primary' },
+                    { id: 'processing', name: 'В обработке', color: 'warning' },
+                    { id: 'sent_to_crm', name: 'Отправлен в CRM', color: 'info' },
+                    { id: 'paid', name: 'Оплачен', color: 'success' },
+                    { id: 'error', name: 'Ошибка', color: 'danger' }
+                ],
+                
+                // Фильтры лидов
+                leadFilters: {
+                    status: '',
+                    campaign: '',
+                    dateFrom: '',
+                    dateTo: '',
+                    search: ''
+                },
+                
+                // Модальное окно создания лида
+                newLead: {
+                    name: '',
+                    phone: '',
+                    email: '',
+                    campaign_id: '1',
+                    source: 'landing_page',
+                    additional_data: {}
+                },
+                
+                // Уведомления
+                notifications: [
+                    {
+                        title: 'Новый лид',
+                        message: 'Получен новый лид от кампании "Лето 2024"',
+                        type: 'success',
+                        time: '5 мин назад'
+                    },
+                    {
+                        title: 'Ошибка интеграции',
+                        message: 'Ошибка при отправке в AmoCRM. Проверьте настройки.',
+                        type: 'danger',
+                        time: '1 час назад'
+                    }
+                ],
+                
+                // Логи интеграций
+                integrationLogs: [
+                    {
+                        service: 'AmoCRM',
+                        message: 'Успешно отправлен лид #245',
+                        type: 'success',
+                        time: '10:25'
+                    },
+                    {
+                        service: 'Яндекс.Директ',
+                        message: 'Конверсия зарегистрирована',
+                        type: 'success',
+                        time: '09:45'
+                    },
+                    {
+                        service: 'AmoCRM',
+                        message: 'Ошибка авторизации. Проверьте токен',
+                        type: 'error',
+                        time: '09:20'
+                    },
+                    {
+                        service: 'Bitrix24',
+                        message: 'Попытка подключения...',
+                        type: 'info',
+                        time: '08:55'
+                    },
+                    {
+                        service: 'Яндекс.Директ',
+                        message: 'Превышен лимит запросов',
+                        type: 'warning',
+                        time: '08:30'
+                    }
+                ],
+                
+                // Данные для графиков
+                leadChartData: [
+                    { day: 'Пн', leads: 42 },
+                    { day: 'Вт', leads: 38 },
+                    { day: 'Ср', leads: 56 },
+                    { day: 'Чт', leads: 47 },
+                    { day: 'Пт', leads: 65 },
+                    { day: 'Сб', leads: 32 },
+                    { day: 'Вс', leads: 28 }
+                ],
+                
+                // Инициализация приложения
+                init() {
+                    this.loadState();
+                    this.loadMockData();
+                    this.loadMockLeads();
+                    this.initializeCharts();
+                    
+                    // Автосохранение при изменениях
+                    this.$watch('currentPage', () => this.saveState());
+                    this.$watch('leadFilters', () => this.saveState());
+                    this.$watch('settingsTab', () => this.saveState());
+                },
+                
+                // Методы
+                getPageTitle() {
+                    const titles = {
+                        'dashboard': 'Дашборд',
+                        'leads': 'Управление лидами',
+                        'campaigns': 'Рекламные кампании',
+                        'integrations': 'Интеграции',
+                        'statistics': 'Статистика и отчеты',
+                        'settings': 'Настройки системы',
+                        'api': 'API Документация'
+                    };
+                    return titles[this.currentPage] || 'Панель управления';
+                },
+                
+                getBreadcrumb() {
+                    const breadcrumbs = {
+                        'dashboard': ['Главная', 'Дашборд'],
+                        'leads': ['Главная', 'Лиды'],
+                        'campaigns': ['Главная', 'Кампании'],
+                        'integrations': ['Главная', 'Интеграции'],
+                        'statistics': ['Главная', 'Статистика'],
+                        'settings': ['Главная', 'Настройки'],
+                        'api': ['Главная', 'API Документация']
+                    };
+                    return breadcrumbs[this.currentPage] || ['Главная', 'Панель управления'];
+                },
+                
+                // Работа с лидами
+                loadMockLeads() {
+                    this.leads = [
+                        {
+                            id: 1,
+                            name: 'Иванов Иван',
+                            phone: '+7 (999) 123-45-67',
+                            email: 'ivanov@example.com',
+                            status: 'new',
+                            campaign: 'Лето 2024',
+                            campaign_id: '1',
+                            created_at: '2024-05-15 10:30:00',
+                            sent_to_crm: false,
+                            payment_amount: null,
+                            source: 'landing_page'
+                        },
+                        {
+                            id: 2,
+                            name: 'Петрова Мария',
+                            phone: '+7 (999) 987-65-43',
+                            email: 'petrova@example.com',
+                            status: 'sent_to_crm',
+                            campaign: 'Осенняя распродажа',
+                            campaign_id: '2',
+                            created_at: '2024-05-14 14:20:00',
+                            sent_to_crm: true,
+                            crm_id: 'AmoCRM-12345',
+                            payment_amount: null,
+                            source: 'landing_page'
+                        },
+                        {
+                            id: 3,
+                            name: 'Сидоров Алексей',
+                            phone: '+7 (999) 555-44-33',
+                            email: 'sidorov@example.com',
+                            status: 'paid',
+                            campaign: 'Весенний запуск',
+                            campaign_id: '3',
+                            created_at: '2024-05-13 09:15:00',
+                            sent_to_crm: true,
+                            crm_id: 'Bitrix-67890',
+                            payment_amount: 15000,
+                            paid_at: '2024-05-14 11:45:00',
+                            source: 'landing_page'
+                        },
+                        {
+                            id: 4,
+                            name: 'Козлова Елена',
+                            phone: '+7 (999) 222-33-44',
+                            email: 'kozlova@example.com',
+                            status: 'error',
+                            campaign: 'Новогодняя акция',
+                            campaign_id: '4',
+                            created_at: '2024-05-12 16:40:00',
+                            sent_to_crm: false,
+                            error_message: 'Ошибка валидации телефона',
+                            source: 'landing_page'
+                        },
+                        {
+                            id: 5,
+                            name: 'Николаев Дмитрий',
+                            phone: '+7 (999) 777-88-99',
+                            email: 'nikolaev@example.com',
+                            status: 'processing',
+                            campaign: 'Лето 2024',
+                            campaign_id: '1',
+                            created_at: '2024-05-15 08:10:00',
+                            sent_to_crm: false,
+                            source: 'landing_page'
+                        }
+                    ];
+                    
+                    this.stats.leadsToday = this.leads.filter(lead => {
+                        const today = new Date().toISOString().split('T')[0];
+                        return lead.created_at.startsWith(today);
+                    }).length;
+                },
+                
+                createLead() {
+                    if (!this.newLead.name || !this.newLead.phone) {
+                        this.addNotification('Ошибка', 'Заполните обязательные поля', 'danger');
+                        return;
+                    }
+                    
+                    const newId = Math.max(...this.leads.map(l => l.id)) + 1;
+                    const newLead = {
+                        id: newId,
+                        ...this.newLead,
+                        status: 'new',
+                        created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                        sent_to_crm: false
+                    };
+                    
+                    this.leads.unshift(newLead);
+                    this.stats.totalLeads++;
+                    this.stats.leadsToday++;
+                    
+                    this.addNotification('Успех', `Лид "${this.newLead.name}" успешно создан`, 'success');
+                    
+                    // Сброс формы
+                    this.newLead = {
+                        name: '',
+                        phone: '',
+                        email: '',
+                        campaign_id: '1',
+                        source: 'landing_page',
+                        additional_data: {}
+                    };
+                    
+                    // Закрытие модального окна
+                    const modalEl = document.getElementById('createLeadModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+                },
+                
+                get filteredLeads() {
+                    return this.leads.filter(lead => {
+                        // Фильтр по статусу
+                        if (this.leadFilters.status && lead.status !== this.leadFilters.status) {
+                            return false;
+                        }
+                        
+                        // Фильтр по кампании
+                        if (this.leadFilters.campaign && lead.campaign_id !== this.leadFilters.campaign) {
+                            return false;
+                        }
+                        
+                        // Фильтр по дате
+                        if (this.leadFilters.dateFrom && lead.created_at < this.leadFilters.dateFrom) {
+                            return false;
+                        }
+                        
+                        if (this.leadFilters.dateTo && lead.created_at > this.leadFilters.dateTo) {
+                            return false;
+                        }
+                        
+                        // Поиск по тексту
+                        if (this.leadFilters.search) {
+                            const search = this.leadFilters.search.toLowerCase();
+                            return lead.name.toLowerCase().includes(search) ||
+                                   lead.phone.includes(search) ||
+                                   lead.email.toLowerCase().includes(search);
+                        }
+                        
+                        return true;
+                    });
+                },
+                
+                getStatusName(statusId) {
+                    const status = this.leadStatuses.find(s => s.id === statusId);
+                    return status ? status.name : statusId;
+                },
+                
+                getStatusClass(statusId) {
+                    const status = this.leadStatuses.find(s => s.id === statusId);
+                    return status ? `lead-status-${statusId}` : '';
+                },
+                
+                sendToCRM(leadId) {
+                    const lead = this.leads.find(l => l.id === leadId);
+                    if (!lead) return;
+                    
+                    lead.status = 'processing';
+                    
+                    // Имитация отправки в CRM
+                    setTimeout(() => {
+                        const success = Math.random() > 0.2; // 80% успешных отправок
+                        
+                        if (success) {
+                            lead.status = 'sent_to_crm';
+                            lead.sent_to_crm = true;
+                            lead.crm_id = `CRM-${Date.now()}`;
+                            this.addNotification('Успех', `Лид отправлен в CRM`, 'success');
+                        } else {
+                            lead.status = 'error';
+                            lead.error_message = 'Ошибка при отправке в CRM';
+                            this.addNotification('Ошибка', 'Не удалось отправить лид в CRM', 'danger');
+                        }
+                    }, 1000);
+                },
+                
+                // Управление уведомлениями
+                addNotification(title, message, type = 'info') {
+                    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    this.notifications.unshift({
+                        title,
+                        message,
+                        type,
+                        time
+                    });
+                    
+                    // Автоматическое удаление старых уведомлений
+                    if (this.notifications.length > 5) {
+                        this.notifications.pop();
+                    }
+                },
+                
+                removeNotification(index) {
+                    this.notifications.splice(index, 1);
+                },
+                
+                // Методы интеграций
+                showIntegrationSettings(integration) {
+                    this.addNotification('Интеграции', `Настройки ${integration} будут реализованы позже`, 'info');
+                },
+                
+                testAllIntegrations() {
+                    this.addNotification('Тестирование', 'Запущена проверка всех интеграций', 'info');
+                    
+                    setTimeout(() => {
+                        this.addNotification('Результаты', '3 из 4 интеграций работают корректно', 'success');
+                    }, 2000);
+                },
+                
+                syncWithCRM() {
+                    this.addNotification('Синхронизация', 'Запущена принудительная синхронизация с CRM', 'info');
+                },
+                
+                exportLogs() {
+                    this.addNotification('Экспорт', 'Логи успешно экспортированы в CSV', 'success');
+                },
+                
+                loadMoreLogs() {
+                    const newLogs = [
+                        {
+                            service: 'Система',
+                            message: 'Автоматическая проверка интеграций выполнена',
+                            type: 'info',
+                            time: '07:15'
+                        },
+                        {
+                            service: 'AmoCRM',
+                            message: 'Создана сделка для лида #244',
+                            type: 'success',
+                            time: '06:45'
+                        }
+                    ];
+                    
+                    this.integrationLogs.push(...newLogs);
+                    this.addNotification('Логи', 'Загружены дополнительные записи', 'info');
+                },
+                
+                // Методы для админ-панели
+                exportReport() {
+                    this.addNotification('Экспорт', 'Отчет успешно экспортирован', 'success');
+                },
+                
+                checkSystemHealth() {
+                    this.addNotification('Проверка', 'Проверка состояния системы запущена', 'info');
+                    
+                    setTimeout(() => {
+                        this.addNotification('Результат', 'Все системы работают стабильно', 'success');
+                    }, 1500);
+                },
+                
+                saveSettings() {
+                    this.addNotification('Настройки', 'Настройки успешно сохранены', 'success');
+                },
+                
+                viewLeadDetails(leadId) {
+                    this.addNotification('Просмотр', `Детальная информация о лиде ${leadId} будет реализована позже`, 'info');
+                },
+                
+                deleteLead(leadId) {
+                    if (confirm(`Удалить лид ${leadId}?`)) {
+                        this.leads = this.leads.filter(lead => lead.id !== leadId);
+                        this.addNotification('Удаление', `Лид ${leadId} удален`, 'warning');
+                    }
+                },
+                
+                showCreateLeadModal() {
+                    const modal = new bootstrap.Modal(document.getElementById('createLeadModal'));
+                    modal.show();
+                },
+                
+                showCreateCampaignModal() {
+                    this.addNotification('Кампании', 'Создание кампаний будет реализовано в следующей версии', 'info');
+                },
+                
+                refreshData() {
+                    this.addNotification('Обновление', 'Данные успешно обновлены', 'success');
+                },
+                
+                loadMockData() {
+                    console.log('SPA успешно загружено');
+                    
+                    setTimeout(() => {
+                        this.addNotification('Система готова', 'Все модули успешно загружены', 'success');
+                    }, 1000);
+                },
+                
+                initializeCharts() {
+                    console.log('Графики инициализированы');
+                },
+                
+                // Сохранение состояния в localStorage
+                saveState() {
+                    const state = {
+                        currentPage: this.currentPage,
+                        leadFilters: this.leadFilters,
+                        settingsTab: this.settingsTab
+                    };
+                    localStorage.setItem('aggregator_state', JSON.stringify(state));
+                },
+                
+                // Загрузка состояния из localStorage
+                loadState() {
+                    const saved = localStorage.getItem('aggregator_state');
+                    if (saved) {
+                        const state = JSON.parse(saved);
+                        this.currentPage = state.currentPage || 'dashboard';
+                        this.leadFilters = state.leadFilters || this.leadFilters;
+                        this.settingsTab = state.settingsTab || 'general';
+                    }
+                }
+            }));
+        });
+
+        // Обработка online/offline статуса
+        window.addEventListener('online', () => {
+            const toast = document.createElement('div');
+            toast.className = 'toast show position-fixed top-0 end-0 m-3';
+            toast.innerHTML = `
+                <div class="toast-header bg-success text-white">
+                    <strong class="me-auto">Соединение восстановлено</strong>
+                    <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
+                </div>
+                <div class="toast-body">
+                    Синхронизация с сервером возобновлена
+                </div>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        });
+
+        window.addEventListener('offline', () => {
+            const toast = document.createElement('div');
+            toast.className = 'toast show position-fixed top-0 end-0 m-3';
+            toast.innerHTML = `
+                <div class="toast-header bg-danger text-white">
+                    <strong class="me-auto">Потеряно соединение</strong>
+                    <button type="button" class="btn-close btn-close-white" onclick="this.closest('.toast').remove()"></button>
+                </div>
+                <div class="toast-body">
+                    Работа в автономном режиме. Данные будут сохранены локально.
+                </div>
+            `;
+            document.body.appendChild(toast);
+        });
+
+        // Инициализация tooltips Bootstrap
+        document.addEventListener('DOMContentLoaded', () => {
+            const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+            tooltips.forEach(el => new bootstrap.Tooltip(el));
+        });
+    </script>
+</body>
+</html>
